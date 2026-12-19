@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CheckCircle2, Play, Trash2, Upload, XCircle } from 'lucide-react';
+import { CheckCircle2, Play, Upload, XCircle } from 'lucide-react';
 import { STAGE_6_TEST_PLAN } from '../data/setupArtifacts.ts';
 import type { Asset } from '../types.ts';
 
@@ -241,13 +241,6 @@ export function IngestAndTestsView({ onIndexChanged }: IngestAndTestsViewProps) 
     }
   }
 
-  async function clearAllIndex() {
-    await fetch('/api/reset', { method: 'POST' });
-    setTestResults({});
-    setIngestResult(null);
-    onIndexChanged();
-  }
-
   return (
     <div className="max-w-5xl mx-auto px-6 py-8 space-y-8">
       {/* Section 1: Live Ingestion Tool */}
@@ -259,14 +252,7 @@ export function IngestAndTestsView({ onIndexChanged }: IngestAndTestsViewProps) 
               Add photos, videos (extracts 4 keyframes), or documents directly to your index with <span className="font-mono">YYYY-MM-DD_HHMMSS_PHOTOGRAPHER_SHORTID.ext</span> naming, Nominatim geocoding, and Gemini Vision tagging.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={clearAllIndex}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-red-700 border border-red-200 bg-red-50 rounded-md hover:bg-red-100 cursor-pointer"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-            Clear All Index Records
-          </button>
+
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">

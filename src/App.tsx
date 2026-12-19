@@ -1,3 +1,4 @@
+import { AuthGate, type Role } from './auth.tsx';
 import { useEffect, useState } from 'react';
 import { TopBar, type ActiveTab } from './components/TopBar.tsx';
 import { SearchWorkspace } from './components/SearchWorkspace.tsx';
@@ -7,6 +8,10 @@ import { IngestAndTestsView } from './components/IngestAndTestsView.tsx';
 import { SetupScriptsView } from './components/SetupScriptsView.tsx';
 
 export default function App() {
+  return <AuthGate>{(role, signOut) => <Workspace role={role} signOut={signOut} />}</AuthGate>;
+}
+
+function Workspace({ role, signOut }: { role: Role; signOut: () => void }) {
   const [activeTab, setActiveTab] = useState<ActiveTab>('search');
   const [refreshTrigger, setRefreshTrigger] = useState(0);
   const [reviewCount, setReviewCount] = useState(0);
@@ -47,6 +52,8 @@ export default function App() {
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
       <TopBar
+        role={role}
+        signOut={signOut}
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         reviewCount={reviewCount}
@@ -58,6 +65,7 @@ export default function App() {
       <main className="flex-1">
         {activeTab === 'search' && (
           <SearchWorkspace
+            isAdmin={role === 'admin'}
             refreshTrigger={refreshTrigger}
             storageMode={storageMode}
             onIndexChanged={handleIndexChanged}
@@ -66,13 +74,13 @@ export default function App() {
         {activeTab === 'facts' && (
           <FactAnswersView onReportSubmitted={handleIndexChanged} />
         )}
-        {activeTab === 'review' && (
+        {role === 'admin' && activeTab === 'review' && (
           <ReviewQueueView onUpdated={handleIndexChanged} />
         )}
-        {activeTab === 'ingest' && (
+        {role === 'admin' && activeTab === 'ingest' && (
           <IngestAndTestsView onIndexChanged={handleIndexChanged} />
         )}
-        {activeTab === 'setup' && <SetupScriptsView />}
+        {role === 'admin' && activeTab === 'setup' && <SetupScriptsView />}
       </main>
     </div>
   );

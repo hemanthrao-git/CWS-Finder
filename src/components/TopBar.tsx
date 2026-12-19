@@ -1,8 +1,11 @@
+import type { Role } from '../auth.tsx';
 import { RefreshCw } from 'lucide-react';
 
 export type ActiveTab = 'search' | 'facts' | 'review' | 'ingest' | 'setup';
 
 interface TopBarProps {
+  role: Role;
+  signOut: () => void;
   activeTab: ActiveTab;
   onSelectTab: (tab: ActiveTab) => void;
   reviewCount: number;
@@ -12,6 +15,8 @@ interface TopBarProps {
 }
 
 export function TopBar({
+  role,
+  signOut,
   activeTab,
   onSelectTab,
   reviewCount,
@@ -22,9 +27,11 @@ export function TopBar({
   const navItems: { id: ActiveTab; label: string }[] = [
     { id: 'search', label: 'Search' },
     { id: 'facts', label: 'Fact Answers' },
+    ...(role === 'admin' ? [
     { id: 'review', label: reviewCount > 0 ? `Review Queue (${reviewCount})` : 'Review Queue' },
     { id: 'ingest', label: 'Ingest & Tests' },
     { id: 'setup', label: 'Setup & Scripts' },
+    ] as { id: ActiveTab; label: string }[] : []),
   ];
 
   return (
@@ -41,9 +48,12 @@ export function TopBar({
               className={activeTab === item.id ? 'active' : ''}>{item.label}</button>
           ))}
         </nav>
+        <div className="flex items-center gap-3">
         <button type="button" onClick={onRefresh} className="refresh-button">
           <RefreshCw size={15} /> Refresh Index
         </button>
+        <button type="button" onClick={signOut} className="text-sm font-semibold text-teal-800">Sign out</button>
+        </div>
       </header>
       <div className="source-bar"><div>
         Index source <span className={metaError ? 'source-error' : ''}>

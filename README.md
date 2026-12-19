@@ -1,5 +1,9 @@
 # CWS Finder
 
+CWS Finder searches wildlife media and approved documents indexed in Supabase. Access requires a Supabase Auth account on the server's reader or admin allowlist.
+
+See [DEPLOYMENT.md](DEPLOYMENT.md) for authentication, database migration and Render setup. Run `migrations/001_search.sql` in Supabase before using search with the connected database.
+
 ## Google Drive folders and upload form
 
 Sign in with a Google account that has the appropriate access. Contact the folder owner if you cannot open a link.
@@ -23,9 +27,9 @@ After uploading and submitting the form, allow the next five-minute Apps Script 
 
 ## Run locally
 
-Install Node.js and run `npm install`, then `npm run dev`. The npm lockfile records dependency versions. The server reads `.env.local` and `.env`.
+Install Node.js and run `npm ci`, then `npm run dev`. Open http://localhost:3000 and sign in with an allowlisted account. The server reads `.env.local` and `.env`. See [DEPLOYMENT.md](DEPLOYMENT.md) for required settings.
 
-Set `SUPABASE_URL` to the project URL and `SUPABASE_KEY` to the server secret key. Set `GEMINI_API_KEY` if using AI features. The browser may use `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` with the publishable key. Keep secrets private and out of version control.
+Set `SUPABASE_URL`, `SUPABASE_KEY`, `SUPABASE_PUBLISHABLE_KEY` and `CWS_ADMIN_USER_IDS`. Optionally set `CWS_READER_USER_IDS` and `GEMINI_API_KEY`. Keep secrets private and out of version control.
 
 ## Connect Google Drive and Supabase
 

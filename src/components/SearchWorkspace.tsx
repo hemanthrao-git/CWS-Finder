@@ -22,6 +22,7 @@ interface Facets {
 }
 
 interface SearchWorkspaceProps {
+  isAdmin: boolean;
   refreshTrigger: number;
   storageMode: 'supabase' | 'local';
   onIndexChanged: () => void;
@@ -29,10 +30,14 @@ interface SearchWorkspaceProps {
 
 export function SearchWorkspace({
   refreshTrigger,
+  isAdmin,
   storageMode,
   onIndexChanged,
 }: SearchWorkspaceProps) {
   const [query, setQuery] = useState('');
+  const [offset, setOffset] = useState(0);
+  const [total, setTotal] = useState(0);
+  const pageSize = 25;
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [mode, setMode] = useState<'AND' | 'OR'>('AND');
   const [programme, setProgramme] = useState('');
@@ -88,6 +93,8 @@ export function SearchWorkspace({
         const params = new URLSearchParams();
         if (query) params.set('q', query);
         params.set('mode', mode);
+        params.set('limit', String(pageSize));
+        params.set('offset', String(offset));
         if (programme) params.set('programme', programme);
         if (species) params.set('species', species);
         if (place) params.set('place', place);
@@ -103,6 +110,7 @@ export function SearchWorkspace({
         if (!res.ok) throw new Error(data.error || 'Search failed');
         if (active) {
           setAssets(data.assets || []);
+          setTotal(data.total || 0);
         }
       } catch (err: unknown) {
         if (active) setError(err instanceof Error ? err.message : 'Unable to load assets');
@@ -117,6 +125,7 @@ export function SearchWorkspace({
     };
   }, [
     query,
+    offset,
     mode,
     programme,
     species,
@@ -129,6 +138,10 @@ export function SearchWorkspace({
     dateTo,
     refreshTrigger,
   ]);
+
+  useEffect(() => {
+    setOffset(0);
+  }, [query, mode, programme, species, place, photographer, event, type, rightsStatus, dateFrom, dateTo]);
 
   function clearFilters() {
     setQuery('');
@@ -441,7 +454,7 @@ export function SearchWorkspace({
 
       {/* Main Search Results Stage */}
       <section className="results-stage space-y-4">
-        <div className="results-heading"><h2>Archive results</h2><span>{loading ? 'Updating…' : `${assets.length} records`}</span></div>
+        <div className="results-heading"><h2>Archive results</h2><span>{loading ? 'Updating…' : `${total} records`}</span></div>
         {activeFilters.length > 0 && (
           <div className="active-filters" aria-label="Active filters">
             {activeFilters.map((filter, index) => (
@@ -472,6 +485,11 @@ export function SearchWorkspace({
           </div>
         )}
 
+        {total > pageSize && <div className="flex items-center justify-between gap-3 text-sm">
+          <button type="button" disabled={offset === 0 || loading} onClick={() => setOffset(Math.max(0, offset - pageSize))} className="border rounded px-3 py-2 disabled:opacity-40">Previous</button>
+          <span>{offset + 1}–{Math.min(offset + pageSize, total)} of {total}</span>
+          <button type="button" disabled={offset + pageSize >= total || loading} onClick={() => setOffset(offset + pageSize)} className="border rounded px-3 py-2 disabled:opacity-40">Next</button>
+        </div>}
         {/* Asset Cards Grid */}
         <div className="archive-grid">
           {assets.map((asset) => {
@@ -698,7 +716,7 @@ export function SearchWorkspace({
             )}
 
             <div className="flex items-center justify-between gap-3 pt-2">
-              <button
+              {isAdmin && <button
                 type="button"
                 disabled={deleting}
                 onClick={() => removeAssetFromIndex(selectedAsset.id)}
@@ -706,7 +724,7 @@ export function SearchWorkspace({
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 {deleting ? 'Removing...' : 'Remove from Index'}
-              </button>
+              </button>}
 
               <a
                 href={selectedAsset.drive_link}
