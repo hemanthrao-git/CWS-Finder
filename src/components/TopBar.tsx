@@ -39,7 +39,9 @@ export function TopBar({
       <header className="site-header-inner">
         <button type="button" className="site-brand" onClick={() => onSelectTab('search')}>
           <img src="/cws-logo.png" alt="" />
-          <span><strong>Centre for Wildlife Studies</strong><small>CWS Finder</small></span>
+          <span><strong>Centre for Wildlife Studies</strong>
+            <small className="brand-subtitle">CWS Finder <span className="account-role">{role === 'admin' ? 'CWS Administrator' : 'CWS User'}</span></small>
+          </span>
         </button>
         <nav className="site-nav" aria-label="Primary navigation">
           {navItems.map(item => (
@@ -55,13 +57,11 @@ export function TopBar({
             </button>
             <button type="button" onClick={signOut} className="text-sm font-semibold text-teal-800">Sign out</button>
           </div>
-          <span className="account-role">{role === 'admin' ? 'CWS Administrator' : 'CWS User'}</span>
         </div>
       </header>
       <div className="source-bar"><div>
-        Index source <span className={metaError ? 'source-error' : ''}>
-          {metaError || (storageMode === 'supabase' ? 'Supabase Live' : 'Local JSON')}
-        </span>
+        {metaError ? <span className="source-error" role="status">Search filters are temporarily unavailable. Try Refresh Index.</span> :
+          <>Index source <span>{storageMode === 'supabase' ? 'Supabase Live' : 'Local JSON'}</span></>}
       </div></div>
     </div>
   );

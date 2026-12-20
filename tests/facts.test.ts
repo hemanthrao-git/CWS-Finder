@@ -32,3 +32,30 @@ test('uncertain and non-numeric statements cannot answer a count question', () =
   assert.equal(searchFacts(question, [source, { ...source, id: '2',
     text: 'The Bandipur survey did not record 12 camera stations.' }]).known, false);
 });
+
+test('matches text wrapped across PDF lines', () => {
+  const result = searchFacts('What is survey duration?', [{
+    ...source, text: 'Survey\nduration was 12 days.',
+  }]);
+  assert.equal(result.known, true);
+  assert.match(result.answer, /Survey duration/);
+});
+
+test('answers the supplied Eastern Ghats question from its passage', () => {
+  const passage = [
+    'The major forest-dwelling tribal communities in the Eastern\\',
+    'Ghats include the primarily hill-dwelling Konda Reddis, plains-dwelling Koya and Nayakpod cultivators,\\',
+    'the recently settled Gutta Koyas (also known as Maria Gonds in Chhattisgarh), displaced from insurgency-\\',
+    'affected Chhattisgarh, along with other groups such as the Gadaba, Bagatha, Savara, Valmiki, and Paraja\\',
+    'tribes. These forest-dwelling communities live across the Agency hill tracts of Andhra Pradesh.',
+  ].join('\n');
+  const result = searchFacts('What are the major forest-dwelling tribal communities in the Eastern Ghats?', [
+    { ...source, text: passage },
+  ]);
+  assert.equal(result.known, true);
+  for (const name of ['Konda Reddis', 'Koya', 'Nayakpod', 'Gutta Koyas', 'Gadaba', 'Bagatha', 'Savara', 'Valmiki', 'Paraja']) {
+    assert.ok(result.answer.includes(name));
+  }
+  assert.ok(result.answer.includes('insurgency-affected'));
+  assert.equal(result.citations[0].excerpt, result.answer);
+});

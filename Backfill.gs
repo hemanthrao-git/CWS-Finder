@@ -95,3 +95,44 @@ function resetBackfillCursor() {
     lock.releaseLock();
   }
 }
+// Run manually after enabling PDF conversion and confirming the approved folder.
+// Updates text only for existing records. Original files and approval fields are unchanged.
+function backfillApprovedPdfText() {
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty('ENABLE_PDF_CONVERSION') !== 'true') {
+    throw new Error('Set ENABLE_PDF_CONVERSION to true after reviewing the conversion procedure.');
+  }
+  const folderId = props.getProperty('APPROVED_FOLDER_ID');
+  if (!folderId) throw new Error('Set APPROVED_FOLDER_ID.');
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(1000)) throw new Error('Indexer is running. Try again later.');
+  try {
+    const config = supabaseConfig_(props);
+    const files = DriveApp.getFolderById(folderId).getFilesByType(MimeType.PDF);
+    const started = Date.now();
+    let updated = 0;
+    while (files.hasNext() && Date.now() - started < 240000) {
+      const file = files.next();
+      try {
+        const endpoint = config.url + '/rest/v1/assets?drive_file_id=eq.' + encodeURIComponent(file.getId());
+        const lookup = UrlFetchApp.fetch(endpoint + '&select=id,type,extracted_text', {
+          headers: supabaseHeaders_(config.key), muteHttpExceptions: true
+        });
+        if (lookup.getResponseCode() !== 200) throw new Error('Lookup failed.');
+        const row = JSON.parse(lookup.getContentText())[0];
+        if (!row || row.type !== 'document' || (row.extracted_text || '').trim()) continue;
+        const text = extractPdfText_(file);
+        if (!text.trim()) throw new Error('No text extracted.');
+        const response = UrlFetchApp.fetch(config.url + '/rest/v1/assets?id=eq.' + encodeURIComponent(row.id), {
+          method: 'patch', contentType: 'application/json', headers: supabaseHeaders_(config.key),
+          payload: JSON.stringify({ extracted_text: text }), muteHttpExceptions: true
+        });
+        if (response.getResponseCode() >= 300) throw new Error('Text update failed.');
+        updated++;
+        Logger.log('Extracted text for file ID ' + file.getId());
+      } catch (err) { Logger.log('PDF text extraction failed for ' + file.getId() + ': ' + err.message); }
+    }
+    Logger.log('PDF records updated: ' + updated + '. Run again if needed.');
+  } finally { lock.releaseLock(); }
+}
+

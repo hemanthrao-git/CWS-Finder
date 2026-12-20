@@ -4,7 +4,6 @@ import type { FactAnswerResponse, FactReview } from '../types.ts';
 import { ensureLocalStore, getSupabaseConfig, saveLocalStore, supabaseFetch, loadStore } from './store.ts';
 import { requireAdmin } from './auth.ts';
 import { searchFacts, validDocumentDate, type FactSource } from '../factSearch.ts';
-import { demoSources } from '../factDemo.ts';
 
 function fingerprint(question: string, result: FactAnswerResponse, demo: boolean) {
   return createHash('sha256').update(JSON.stringify([
@@ -39,7 +38,7 @@ export function isReviewReady(review: FactReview | undefined, demo: boolean, tod
 
 export function registerFacts(app: Express) {
   async function answerFor(question: string, demo: boolean) {
-    if (demo) return searchFacts(question, demoSources, true);
+
     const { store } = await loadStore();
     const sources: FactSource[] = store.assets.filter(a => a.type === 'document' && a.rights_status === 'cleared').map(a => ({
       id: a.id, name: a.original_name, approved: a.doc_approved === true && Boolean(a.approved_by?.trim()),
@@ -51,7 +50,7 @@ export function registerFacts(app: Express) {
     try {
       const question = typeof req.body?.question === 'string' ? req.body.question.trim() : '';
       if (!question || question.length > 1000) return res.status(400).json({ error: 'Enter a question of at most 1000 characters.' });
-      const demo = req.body?.demo === true;
+      const demo = false;
       const result = await answerFor(question, demo);
       if (!result.known) return res.json({ ...result, external_ready: false });
       const hash = fingerprint(question, result, demo);
@@ -65,7 +64,7 @@ export function registerFacts(app: Express) {
   app.post('/api/facts/review', requireAdmin, async (req, res) => {
     try {
       const { question, fingerprint: expected, decision, valid_until, checks } = req.body || {};
-      const demo = req.body?.demo === true;
+      const demo = false;
       if (typeof question !== 'string' || !question.trim() || question.length > 1000 ||
         !['approved', 'rejected'].includes(decision) || typeof expected !== 'string') {
         return res.status(400).json({ error: 'A question, evidence fingerprint and decision are required.' });
@@ -98,7 +97,7 @@ export function registerFacts(app: Express) {
         id: a.id, name: a.original_name, approved: a.doc_approved, date: a.doc_date || null,
         link: a.drive_link || null, approved_by: a.approved_by || null,
         has_text: Boolean(a.extracted_text), rights_status: a.rights_status,
-      })), demo_sources: demoSources.map(({ text: _text, ...source }) => source) });
+      })) });
     } catch { return res.status(503).json({ error: 'Inventory unavailable.' }); }
   });
 
@@ -151,6 +150,41 @@ export function registerFacts(app: Express) {
       return res.json({ ok: true });
     } catch (err) {
       return res.status(503).json({ error: err instanceof Error ? err.message : 'Revocation failed.' });
+    }
+  });
+  app.post('/api/facts/sources/:id/metadata', requireAdmin, async (req, res) => {
+    try {
+      const { text, rights_status, rights_confirmed } = req.body || {};
+      const changes: Record<string, unknown> = {};
+      if (text !== undefined) {
+        if (typeof text !== 'string' || !text.trim() || text.length > 1000000) {
+          return res.status(400).json({ error: 'Provide extracted text up to 1,000,000 characters.' });
+        }
+        changes.extracted_text = text.trim();
+        changes.doc_approved = false;
+      }
+      if (rights_status !== undefined) {
+        if (!['cleared', 'restricted', 'unknown'].includes(rights_status) || rights_confirmed !== true) {
+          return res.status(400).json({ error: 'Confirm the recorded usage rights.' });
+        }
+        changes.rights_status = rights_status;
+      }
+      if (!Object.keys(changes).length) return res.status(400).json({ error: 'No changes supplied.' });
+      const { store, mode } = await loadStore();
+      const asset = store.assets.find(a => a.id === req.params.id && a.type === 'document');
+      if (!asset) return res.status(404).json({ error: 'Document not found.' });
+      if (mode === 'supabase') {
+        const response = await supabaseFetch('assets?id=eq.' + encodeURIComponent(asset.id), {
+          method: 'PATCH', body: JSON.stringify(changes),
+        });
+        if (!response.ok) throw new Error('Document metadata could not be saved.');
+      } else {
+        Object.assign(asset, changes);
+        saveLocalStore(store);
+      }
+      return res.json({ ok: true });
+    } catch (err) {
+      return res.status(503).json({ error: err instanceof Error ? err.message : 'Update failed.' });
     }
   });
 }

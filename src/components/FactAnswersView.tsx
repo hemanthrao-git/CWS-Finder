@@ -9,7 +9,6 @@ interface FactAnswersViewProps {
 
 export function FactAnswersView({ isAdmin, onReportSubmitted }: FactAnswersViewProps) {
   const [question, setQuestion] = useState('');
-  const [demo, setDemo] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState<FactAnswerResponse | null>(null);
@@ -18,7 +17,7 @@ export function FactAnswersView({ isAdmin, onReportSubmitted }: FactAnswersViewP
   const [validUntil, setValidUntil] = useState('');
   const [reviewMessage, setReviewMessage] = useState('');
   const [reviewBusy, setReviewBusy] = useState(false);
-  const [inventory, setInventory] = useState<{ id: string; name: string; approved: boolean; date: string | null; link: string | null; has_text?: boolean; approved_by?: string | null }[] | null>(null);
+  const [inventory, setInventory] = useState<{ id: string; name: string; approved: boolean; date: string | null; link: string | null; has_text?: boolean; approved_by?: string | null; rights_status: string }[] | null>(null);
   const [inventoryError, setInventoryError] = useState('');
 
   const [showReportForm, setShowReportForm] = useState(false);
@@ -45,7 +44,7 @@ export function FactAnswersView({ isAdmin, onReportSubmitted }: FactAnswersViewP
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ question: targetQ, demo }),
+        body: JSON.stringify({ question: targetQ }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to verify fact');
@@ -65,13 +64,13 @@ export function FactAnswersView({ isAdmin, onReportSubmitted }: FactAnswersViewP
       const response = await fetch('/api/facts/review', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ question: searchedQuestion, fingerprint: result.fingerprint,
-          demo, decision, checks, valid_until: validUntil }),
+          decision, checks, valid_until: validUntil }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Review could not be saved.');
       setResult({ ...result, review: data.review, external_ready: data.external_ready });
       setChecks({ source: false, date: false, link: false });
-      setReviewMessage(demo ? 'Simulation review saved. Demo facts cannot be used externally.' : 'Review saved.');
+      setReviewMessage('Review saved.');
     } catch (e) { setReviewMessage(e instanceof Error ? e.message : 'Review failed.'); }
     finally { setReviewBusy(false); }
   }
@@ -117,11 +116,12 @@ export function FactAnswersView({ isAdmin, onReportSubmitted }: FactAnswersViewP
         <button type="button" onClick={loadInventory} className="font-semibold text-teal-800">Load document source inventory</button>
         {inventoryError && <p role="alert">{inventoryError}</p>}
         {inventory && (inventory.length ? inventory.map(doc => <div key={doc.name + doc.link} className="text-sm border-t pt-2">
-          <strong>{doc.name}</strong> · {doc.approved ? 'Approved' : 'Unapproved'} · Date {doc.date || 'unconfirmed'} · {doc.has_text ? 'Text available' : 'No extracted text'}
+          <strong>{doc.name}</strong> · {doc.approved ? 'Approved' : 'Unapproved'} · Date {doc.date || 'unconfirmed'} · {doc.has_text ? 'Text available' : 'No extracted text'} · Rights {doc.rights_status}
           {doc.link && /^https:\/\//i.test(doc.link) ? <a className="text-teal-800 underline ml-2" href={doc.link} target="_blank" rel="noreferrer">Original</a> : <span> · Link unconfirmed</span>}
           {(!doc.approved || !doc.approved_by || !doc.date) && doc.has_text && doc.link &&
             <SourceConfirmation id={doc.id} date={doc.date || ''} onSaved={loadInventory} />}
           {doc.approved && <SourceRevocation id={doc.id} onSaved={loadInventory} />}
+          <DocumentMetadata id={doc.id} hasText={Boolean(doc.has_text)} onSaved={loadInventory} />
         </div>) : <p className="text-sm">No documents indexed. Confirm approved samples with your CWS contact.</p>)}
       </section>}
       <div className="bg-white border border-slate-200 rounded-lg p-6 space-y-4">
@@ -135,12 +135,6 @@ export function FactAnswersView({ isAdmin, onReportSubmitted }: FactAnswersViewP
             Searches exclusively across Google Drive documents marked <span className="font-mono text-slate-800">doc_approved = true</span> (from <span className="font-mono text-slate-800">03_Approved_Docs</span>). Unapproved drafts are ignored.
           </p>
         </div>
-
-        <label className="flex items-center gap-2 text-sm text-slate-700">
-          <input type="checkbox" checked={demo} onChange={e => { setDemo(e.target.checked); setResult(null); }} />
-          Use synthetic demo sources (not CWS research)
-        </label>
-        {demo && <p className="text-sm text-teal-700">Try “How many camera stations are in the demo Bandipur survey?”</p>}
 
         <form
           onSubmit={(e) => {
@@ -259,8 +253,7 @@ export function FactAnswersView({ isAdmin, onReportSubmitted }: FactAnswersViewP
               <section className="space-y-3 border-t border-slate-200 pt-4">
                 <h2 className="font-semibold text-sm">External use review</h2>
                 <p className="text-sm" role="status">
-                  {demo ? 'Synthetic demo. External use is disabled.' :
-                    result.external_ready ? 'Ready for external use until ' + result.review?.valid_until :
+                  {result.external_ready ? 'Ready for external use until ' + result.review?.valid_until :
                     'Not ready for external use. Human review is required.'}
                 </p>
                 {result.review && <p className="text-xs">Decision {result.review.decision} · Reviewer {result.review.reviewer_id} · {result.review.reviewed_at}</p>}
@@ -367,4 +360,40 @@ function SourceRevocation({ id, onSaved }: { id: string; onSaved: () => void }) 
   }
   return <div><button type="button" onClick={revoke} className="text-red-700 underline">Revoke source approval</button>
     {message && <p role="alert">{message}</p>}</div>;
+}
+
+function DocumentMetadata({ id, hasText, onSaved }: { id: string; hasText: boolean; onSaved: () => void }) {
+  const [text, setText] = useState('');
+  const [rights, setRights] = useState('unknown');
+  const [confirmed, setConfirmed] = useState(false);
+  const [message, setMessage] = useState('');
+  async function save(payload: object) {
+    try {
+      const response = await fetch('/api/facts/sources/' + encodeURIComponent(id) + '/metadata', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Update failed.');
+      onSaved();
+      setText(''); setConfirmed(false); setMessage('Saved.');
+    } catch (e) { setMessage(e instanceof Error ? e.message : 'Update failed.'); }
+  }
+  return <details className="mt-2 space-y-2">
+    <summary className="cursor-pointer text-teal-800">Document text and rights</summary>
+    {!hasText && <>
+      <label className="block">Verified text copied from the original PDF
+        <textarea value={text} onChange={e => setText(e.target.value)} rows={4} className="block w-full border rounded p-2" />
+      </label>
+      <button disabled={!text.trim()} onClick={() => save({ text })} className="border rounded px-2 py-1 disabled:opacity-50">Save text for review</button>
+    </>}
+    <label className="block">Recorded usage rights
+      <select value={rights} onChange={e => { setRights(e.target.value); setConfirmed(false); }} className="border rounded p-1">
+        <option value="unknown">Unknown</option><option value="cleared">Cleared</option><option value="restricted">Restricted</option>
+      </select>
+    </label>
+    <label className="block"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} /> I verified these usage rights.</label>
+    <button disabled={!confirmed} onClick={() => save({ rights_status: rights, rights_confirmed: true })}
+      className="border rounded px-2 py-1 disabled:opacity-50">Save rights</button>
+    {message && <p role="status">{message}</p>}
+  </details>;
 }

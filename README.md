@@ -8,7 +8,7 @@ A wildlife media and research-document search prototype for the Centre for Wildl
 - View original Drive links and recorded usage rights.
 - Review flagged metadata and manage source approval as an administrator.
 - Search approved, dated, linked documents and return an explicit unknown when evidence is insufficient or conflicting.
-- Record a human review before marking a fact ready for external use. Reviews expire and synthetic examples never qualify for external use.
+- Record a human review before marking a fact ready for external use. Reviews expire.
 - Index new Drive material with a Google Apps Script trigger while preserving original files.
 
 ## Run locally
@@ -29,7 +29,7 @@ npm run lint
 npm run build
 ```
 
-Tests use isolated synthetic fixtures. See the [Task 4 and 5 evidence log](docs/TASK-4-5-TEST-LOG.md) for results, remaining limits and the demonstration procedure.
+Tests use isolated fixtures. See the [Task 4 and 5 evidence log](docs/TASK-4-5-TEST-LOG.md) for results, remaining limits and the demonstration procedure.
 
 ## Drive indexing
 
@@ -53,10 +53,16 @@ Upload a safe sample to the dropzone and submit its exact filename and metadata.
 
 Open Fact Answers as an administrator. Load the document source inventory to inspect recorded approval, date and link. Confirm unclear source details with the CWS contact. After searching, check the cited source, date and link, choose a review expiry and approve the review. A changed answer or conflicting evidence requires a new search and review.
 
-Synthetic demo sources are available through the demo option. They are not CWS research.
+### Reading existing PDFs
+
+PDFs require extracted text, a confirmed document date and approver, a source link, and cleared usage rights. Uploading a PDF alone does not make its contents searchable.
+
+After deploying the updated Apps Script, enable the Drive API advanced service and set the Script Property `ENABLE_PDF_CONVERSION` to `true` if CWS authorizes temporary Google Docs conversion. Run `backfillApprovedPdfText` for existing PDFs in the approved folder. It updates extracted text for indexed documents and trashes only its temporary conversion copy. Check Executions for failures. Conversion can miss tables or scanned text.
+
+Alternatively, use Fact Answers → Load document source inventory → Document text and rights to paste verified text from the original. Confirm the CWS approver and document date afterward. Record cleared rights only when verified. Ask a question using wording found in the report.
 
 ## Limits
 
-Drive controls access to original files. Reader filtering uses recorded rights status and does not independently verify each user's Drive permissions. Confirm access with the folder owner when needed. The indexer supports Google Docs and plain text extraction. PDF extraction and video frame analysis remain limited. Keyword-based fact matching can miss relevant answers and requires human verification.
+Drive controls access to original files. Reader filtering uses recorded rights status and does not independently verify each user's Drive permissions. Confirm access with the folder owner when needed. The indexer supports Google Docs and plain text extraction. PDF conversion can lose formatting and requires authorization. Video frame analysis remains limited. Keyword-based fact matching can miss relevant answers and requires human verification.
 
 Keep credentials, local indexes and confidential research out of the repository.

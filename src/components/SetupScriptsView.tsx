@@ -45,6 +45,8 @@ export function SetupScriptsView() {
         <li>Run migrations 001, 002 and 003 in order in the Supabase SQL Editor.</li>
         <li>Create users in Supabase Authentication and add their UUIDs to the server's admin or reader allowlist.</li>
         <li>Configure the Drive API and script properties in Google Apps Script. Run the setup check and configure the indexing trigger.</li>
+        <li>For existing approved PDFs, confirm CWS permits temporary Google Docs conversion. Set <code>ENABLE_PDF_CONVERSION</code> to <code>true</code> in Script Properties, then run <code>backfillApprovedPdfText</code> and check Executions.</li>
+        <li>In Fact Answers, load the document source inventory. Verify extracted text, the actual document date, CWS approver, original link and usage rights.</li>
         <li>Set server environment variables privately, then verify sign-in and search.</li>
       </ol>
       <p className="text-xs text-slate-600">Keep secret keys in server environment settings or Apps Script properties. Never paste them into shared code.</p>
@@ -59,7 +61,7 @@ export function SetupScriptsView() {
     <section className="space-y-3">
       <h2 className="text-lg font-bold text-teal-800">Google Apps Script</h2>
       <ScriptCard title="Code.gs — Drive indexer" description="Upload watcher and metadata indexing." code={STAGE_2_APPS_SCRIPT_CODE} />
-      <ScriptCard title="Backfill.gs — Existing files" description="Resumable indexing for existing Drive files." code={STAGE_2_BACKFILL_CODE} />
+      <ScriptCard title="Backfill.gs — Existing files" description="Resumable indexing and backfillApprovedPdfText for existing approved PDFs." code={STAGE_2_BACKFILL_CODE} />
     </section>
     <section className="space-y-3">
       <h2 className="text-lg font-bold text-teal-800">Deployment</h2>

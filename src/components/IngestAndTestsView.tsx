@@ -177,7 +177,7 @@ export function IngestAndTestsView({ onIndexChanged }: IngestAndTestsViewProps) 
     try {
       const response = testId === 'test-no-answer'
         ? await fetch('/api/facts/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ question: 'How many elephants live in Bandipur?', demo: true }) })
+            body: JSON.stringify({ question: 'How many elephants live in Bandipur?' }) })
         : await fetch('/api/assets?rightsStatus=unknown');
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Check failed');

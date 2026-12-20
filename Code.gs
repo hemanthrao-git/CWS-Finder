@@ -128,7 +128,9 @@ function processSingleFile_(file, isApprovedDoc) {
   if (assetType === 'photo' || assetType === 'video') {
     aiTags = tagMediaWithGemini_(file, assetType, props.getProperty('GEMINI_API_KEY'));
   } else {
-    extractedText = extractDocText_(file, mime);
+    if (mime !== 'application/pdf' || isApprovedDoc) {
+      extractedText = extractDocText_(file, mime);
+    }
   }
 
   // 6. Safety flags: unknown photographer, unknown rights, or low-confidence (<0.75) tags
@@ -343,15 +345,45 @@ function tagMediaWithGemini_(file, assetType, apiKey) {
 function extractDocText_(file, mime) {
   try {
     if (mime === 'text/plain' || mime === 'text/csv') {
-      return file.getBlob().getDataAsString().substring(0, 5000);
+      return file.getBlob().getDataAsString().substring(0, 1000000);
     }
     if (mime === 'application/vnd.google-apps.document') {
-      return DocumentApp.openById(file.getId()).getBody().getText().substring(0, 5000);
+      return DocumentApp.openById(file.getId()).getBody().getText().substring(0, 1000000);
+    }
+    if (mime === 'application/pdf' &&
+        PropertiesService.getScriptProperties().getProperty('ENABLE_PDF_CONVERSION') === 'true') {
+      return extractPdfText_(file);
     }
   } catch (e) {
     Logger.log('Doc text extract note: ' + e);
   }
   return '';
+}
+
+// Drive converts the authorized PDF to a temporary Google Doc for text extraction.
+// Only the temporary copy is trashed. The original is never modified.
+function extractPdfText_(file) {
+  let temporaryId = '';
+  try {
+    const temporary = Drive.Files.create({
+      name: 'CWS temporary text extraction',
+      mimeType: 'application/vnd.google-apps.document'
+    }, file.getBlob(), { fields: 'id' });
+    temporaryId = temporary.id;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      try {
+        const text = DocumentApp.openById(temporaryId).getBody().getText().trim();
+        if (text) return text.substring(0, 1000000);
+      } catch (_) { /* Conversion may still be processing. */ }
+      Utilities.sleep(1000 * (attempt + 1));
+    }
+    throw new Error('PDF conversion returned no text.');
+  } finally {
+    if (temporaryId) {
+      try { DriveApp.getFileById(temporaryId).setTrashed(true); }
+      catch (_) { Logger.log('Temporary conversion needs cleanup. File ID: ' + temporaryId); }
+    }
+  }
 }
 
 function isAlreadyIndexed_(fileId) {

@@ -4,10 +4,7 @@
 
 The live index checked during the earlier review contained 7 photos, 2 videos and no documents. This is a point-in-time observation. CWS approval of real documents remains unconfirmed.
 
-| Source | Approval | Date | Original |
-|---|---|---|---|
-| Demo survey summary | Synthetic approved fixture only | 2025-01-15 | [survey](../public/samples/fact-demo/survey.txt) |
-| Demo draft | Unapproved synthetic fixture | 2025-01-16 | [draft](../public/samples/fact-demo/draft.txt) |
+Record confirmed document names, dates and links in the live inventory. No CWS approval is assumed from a filename.
 
 For actual documents, open Fact Answers as admin and select Load document source inventory. It lists recorded approval, date, link and text availability. Confirm unclear approvals and original links with the CWS mentor before indexing as approved. A folder location alone is insufficient evidence of approval. Keep restricted material private.
 
@@ -29,9 +26,8 @@ Run npm test for isolated fixtures. The Task 4 and 5 checks are in tests/task45.
 | Missing checks, expired review date, changed evidence | Reject | HTTP 400 or 409 | Search again and review current evidence |
 | Reader attempts review | Deny | HTTP 403 | Admin only |
 | Rejected review or conflicting evidence | Not ready | Not ready | Review again after correction |
-| Synthetic approved review | Never externally ready | External readiness false | Demo stays separate from live sources |
 
-The earlier live check verified login for both roles, anonymous access rejection, a synthetic sourced answer and an unknown response. The live index had no documents at that time. The new changes have not been deployed or verified against live Supabase or Drive.
+The earlier live check verified login for both roles, anonymous access rejection, a sourced test answer and an unknown response. The live index had no documents at that time. The new changes have not been deployed or verified against live Supabase or Drive.
 
 ## Demonstrate adding material
 

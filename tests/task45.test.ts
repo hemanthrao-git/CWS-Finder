@@ -69,9 +69,6 @@ test('Task 4 and 5 controlled safety and review demonstration', async () => {
     assert.equal((await ask()).data.external_ready, true);
     assert.equal((await call('/api/facts/review', 'admin', { ...review, decision: 'rejected' })).data.external_ready, false);
     assert.equal((await ask()).data.external_ready, false);
-    const demo = (await ask(true)).data;
-    assert.equal(demo.known, true);
-    assert.equal((await call('/api/facts/review', 'admin', { ...review, demo: true, fingerprint: demo.fingerprint })).data.external_ready, false);
     const unknown = await call('/api/facts/ask', 'reader', { question: 'How many elephants live in Bandipur?' });
     assert.equal(unknown.data.known, false);
     assert.equal((await ingest({ ...doc, file_hash: 'conflict', drive_file_id: 'conflict',
