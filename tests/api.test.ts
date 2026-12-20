@@ -37,11 +37,11 @@ test('API permissions, pagination and ingestion', async () => {
     assert.equal((await call('/api/ingest/simulate', 'admin', 'POST', { exif_date: 'invalid' })).status, 400);
     assert.equal((await call('/api/ingest/simulate', 'admin', 'POST', { species_tags: [{}] })).status, 400);
     const fixture = { original_name: 'tiger.jpg', file_hash: 'test-tiger', place: 'Bandipur',
-      photographer: 'Field team', species_tags: [{ tag: 'Tiger', confidence: 0.9, verified: true }] };
+      photographer: 'Field team', rights_status: 'cleared', species_tags: [{ tag: 'Tiger', confidence: 0.9, verified: true }] };
     assert.equal((await call('/api/ingest/simulate', 'admin', 'POST', fixture)).status, 201);
     assert.equal((await call('/api/ingest/simulate', 'admin', 'POST', fixture)).status, 409);
     assert.equal((await call('/api/ingest/simulate', 'admin', 'POST', {
-      original_name: 'elephant.jpg', file_hash: 'test-elephant', place: 'Bandipur',
+      original_name: 'elephant.jpg', file_hash: 'test-elephant', place: 'Bandipur', rights_status: 'cleared',
     })).status, 201);
     const result = await (await call('/api/assets?place=Bandipur&limit=1&offset=1', 'reader')).json();
     assert.equal(result.total, 2);

@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 import { STAGE_1_SUPABASE_SQL, STAGE_2_APPS_SCRIPT_CODE, STAGE_2_BACKFILL_CODE } from '../data/setupArtifacts.ts';
 import searchMigration from '../../migrations/001_search.sql?raw';
+import reviewMigration from '../../migrations/002_fact_reviews.sql?raw';
+import readerMigration from '../../migrations/003_reader_metadata.sql?raw';
 import deploymentGuide from '../../DEPLOYMENT.md?raw';
 
 function ScriptCard({ title, description, code }: { title: string; description: string; code: string }) {
@@ -40,7 +42,7 @@ export function SetupScriptsView() {
       <h2 className="text-lg font-bold text-teal-800">Setup checklist</h2>
       <ol className="list-decimal pl-5 space-y-2 text-sm">
         <li>For a new Supabase project, review and run the base schema. For an existing project, back up and review changes first.</li>
-        <li>Run the search migration in the Supabase SQL Editor.</li>
+        <li>Run migrations 001, 002 and 003 in order in the Supabase SQL Editor.</li>
         <li>Create users in Supabase Authentication and add their UUIDs to the server's admin or reader allowlist.</li>
         <li>Configure the Drive API and script properties in Google Apps Script. Run the setup check and configure the indexing trigger.</li>
         <li>Set server environment variables privately, then verify sign-in and search.</li>
@@ -51,6 +53,8 @@ export function SetupScriptsView() {
       <h2 className="text-lg font-bold text-teal-800">Database</h2>
       <ScriptCard title="Base schema — supabase_schema.sql" description="Tables, search trigger and indexes for a new project." code={STAGE_1_SUPABASE_SQL} />
       <ScriptCard title="Search migration — 001_search.sql" description="PostgreSQL search, pagination and index metadata functions." code={searchMigration} />
+      <ScriptCard title="Fact reviews — 002_fact_reviews.sql" description="Stores human review decisions and expiry dates." code={reviewMigration} />
+      <ScriptCard title="Reader metadata — 003_reader_metadata.sql" description="Limits reader facets to rights-cleared records." code={readerMigration} />
     </section>
     <section className="space-y-3">
       <h2 className="text-lg font-bold text-teal-800">Google Apps Script</h2>

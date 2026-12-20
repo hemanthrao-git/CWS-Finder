@@ -3,15 +3,23 @@ import { AlertTriangle, CheckCircle2, ExternalLink, Flag, ShieldCheck } from 'lu
 import type { FactAnswerResponse } from '../types.ts';
 
 interface FactAnswersViewProps {
+  isAdmin: boolean;
   onReportSubmitted: () => void;
 }
 
-export function FactAnswersView({ onReportSubmitted }: FactAnswersViewProps) {
+export function FactAnswersView({ isAdmin, onReportSubmitted }: FactAnswersViewProps) {
   const [question, setQuestion] = useState('');
   const [demo, setDemo] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState<FactAnswerResponse | null>(null);
+  const [searchedQuestion, setSearchedQuestion] = useState('');
+  const [checks, setChecks] = useState({ source: false, date: false, link: false });
+  const [validUntil, setValidUntil] = useState('');
+  const [reviewMessage, setReviewMessage] = useState('');
+  const [reviewBusy, setReviewBusy] = useState(false);
+  const [inventory, setInventory] = useState<{ id: string; name: string; approved: boolean; date: string | null; link: string | null; has_text?: boolean; approved_by?: string | null }[] | null>(null);
+  const [inventoryError, setInventoryError] = useState('');
 
   const [showReportForm, setShowReportForm] = useState(false);
   const [reportReason, setReportReason] = useState('');
@@ -23,6 +31,9 @@ export function FactAnswersView({ onReportSubmitted }: FactAnswersViewProps) {
     if (qText !== undefined) setQuestion(qText);
 
     setLoading(true);
+    setSearchedQuestion(targetQ);
+    setChecks({ source: false, date: false, link: false });
+    setReviewMessage('');
     setError('');
     setResult(null);
     setShowReportForm(false);
@@ -44,6 +55,35 @@ export function FactAnswersView({ onReportSubmitted }: FactAnswersViewProps) {
     } finally {
       setLoading(false);
     }
+  }
+
+  async function reviewFact(decision: 'approved' | 'rejected') {
+    if (!result?.fingerprint) return;
+    setReviewBusy(true);
+    setReviewMessage('');
+    try {
+      const response = await fetch('/api/facts/review', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: searchedQuestion, fingerprint: result.fingerprint,
+          demo, decision, checks, valid_until: validUntil }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Review could not be saved.');
+      setResult({ ...result, review: data.review, external_ready: data.external_ready });
+      setChecks({ source: false, date: false, link: false });
+      setReviewMessage(demo ? 'Simulation review saved. Demo facts cannot be used externally.' : 'Review saved.');
+    } catch (e) { setReviewMessage(e instanceof Error ? e.message : 'Review failed.'); }
+    finally { setReviewBusy(false); }
+  }
+
+  async function loadInventory() {
+    try {
+      const response = await fetch('/api/facts/inventory');
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Inventory unavailable.');
+      setInventory(data.documents);
+      setInventoryError('');
+    } catch (e) { setInventoryError(e instanceof Error ? e.message : 'Inventory unavailable.'); }
   }
 
   async function submitReport() {
@@ -73,6 +113,17 @@ export function FactAnswersView({ onReportSubmitted }: FactAnswersViewProps) {
 
   return (
     <div className="max-w-4xl mx-auto px-6 py-8 space-y-6">
+      {isAdmin && <section className="bg-white border rounded-lg p-4 space-y-3">
+        <button type="button" onClick={loadInventory} className="font-semibold text-teal-800">Load document source inventory</button>
+        {inventoryError && <p role="alert">{inventoryError}</p>}
+        {inventory && (inventory.length ? inventory.map(doc => <div key={doc.name + doc.link} className="text-sm border-t pt-2">
+          <strong>{doc.name}</strong> · {doc.approved ? 'Approved' : 'Unapproved'} · Date {doc.date || 'unconfirmed'} · {doc.has_text ? 'Text available' : 'No extracted text'}
+          {doc.link && /^https:\/\//i.test(doc.link) ? <a className="text-teal-800 underline ml-2" href={doc.link} target="_blank" rel="noreferrer">Original</a> : <span> · Link unconfirmed</span>}
+          {(!doc.approved || !doc.approved_by || !doc.date) && doc.has_text && doc.link &&
+            <SourceConfirmation id={doc.id} date={doc.date || ''} onSaved={loadInventory} />}
+          {doc.approved && <SourceRevocation id={doc.id} onSaved={loadInventory} />}
+        </div>) : <p className="text-sm">No documents indexed. Confirm approved samples with your CWS contact.</p>)}
+      </section>}
       <div className="bg-white border border-slate-200 rounded-lg p-6 space-y-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2 text-teal-800 text-xs font-semibold">
@@ -205,6 +256,31 @@ export function FactAnswersView({ onReportSubmitted }: FactAnswersViewProps) {
                   ))}
                 </div>
               </div>
+              <section className="space-y-3 border-t border-slate-200 pt-4">
+                <h2 className="font-semibold text-sm">External use review</h2>
+                <p className="text-sm" role="status">
+                  {demo ? 'Synthetic demo. External use is disabled.' :
+                    result.external_ready ? 'Ready for external use until ' + result.review?.valid_until :
+                    'Not ready for external use. Human review is required.'}
+                </p>
+                {result.review && <p className="text-xs">Decision {result.review.decision} · Reviewer {result.review.reviewer_id} · {result.review.reviewed_at}</p>}
+                {isAdmin && <>
+                  {(['source', 'date', 'link'] as const).map(field => <label key={field} className="flex gap-2 text-sm">
+                    <input type="checkbox" checked={checks[field]} onChange={e => setChecks(c => ({ ...c, [field]: e.target.checked }))} />
+                    I checked the {field === 'date' ? 'document date and current relevance' : field === 'link' ? 'original link and access' : 'source and its support for this fact'}.
+                  </label>)}
+                  <label className="block text-sm">Review valid until
+                    <input type="date" value={validUntil} onChange={e => setValidUntil(e.target.value)} className="block border rounded p-2" />
+                  </label>
+                  <div className="flex gap-3">
+                    <button type="button" disabled={reviewBusy || !Object.values(checks).every(Boolean) || !validUntil}
+                      onClick={() => reviewFact('approved')} className="bg-teal-700 text-white rounded px-3 py-2 disabled:opacity-50">Approve review</button>
+                    <button type="button" disabled={reviewBusy} onClick={() => reviewFact('rejected')}
+                      className="border rounded px-3 py-2">Reject review</button>
+                  </div>
+                </>}
+                {reviewMessage && <p role="status" className="text-sm">{reviewMessage}</p>}
+              </section>
             </div>
           )}
 
@@ -250,4 +326,45 @@ export function FactAnswersView({ onReportSubmitted }: FactAnswersViewProps) {
       )}
     </div>
   );
+}
+
+function SourceConfirmation({ id, date, onSaved }: { id: string; date: string; onSaved: () => void }) {
+  const [documentDate, setDocumentDate] = useState(date);
+  const [approver, setApprover] = useState('');
+  const [confirmed, setConfirmed] = useState(false);
+  const [message, setMessage] = useState('');
+  async function save() {
+    try {
+      const response = await fetch('/api/facts/sources/' + encodeURIComponent(id) + '/confirm', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ date: documentDate, approved_by: approver, confirmed }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Confirmation failed.');
+      onSaved();
+    } catch (e) { setMessage(e instanceof Error ? e.message : 'Confirmation failed.'); }
+  }
+  return <details className="mt-2 space-y-2">
+    <summary className="cursor-pointer text-teal-800">Confirm CWS source approval</summary>
+    <label className="block">Document date <input type="date" value={documentDate} onChange={e => setDocumentDate(e.target.value)} className="border rounded p-1" /></label>
+    <label className="block">CWS approver <input value={approver} onChange={e => setApprover(e.target.value)} className="border rounded p-1" /></label>
+    <label className="block"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} /> CWS confirmed approval and original link.</label>
+    <button type="button" disabled={!confirmed || !approver.trim() || !documentDate} onClick={save} className="border rounded px-2 py-1 disabled:opacity-50">Save confirmation</button>
+    {message && <p role="alert">{message}</p>}
+  </details>;
+}
+
+function SourceRevocation({ id, onSaved }: { id: string; onSaved: () => void }) {
+  const [message, setMessage] = useState('');
+  async function revoke() {
+    if (!window.confirm('Remove this document from approved fact sources?')) return;
+    try {
+      const response = await fetch('/api/facts/sources/' + encodeURIComponent(id) + '/revoke', { method: 'POST' });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Revocation failed.');
+      onSaved();
+    } catch (e) { setMessage(e instanceof Error ? e.message : 'Revocation failed.'); }
+  }
+  return <div><button type="button" onClick={revoke} className="text-red-700 underline">Revoke source approval</button>
+    {message && <p role="alert">{message}</p>}</div>;
 }

@@ -23,6 +23,7 @@ export function IngestAndTestsView({ onIndexChanged }: IngestAndTestsViewProps) 
   const [rightsStatus, setRightsStatus] = useState<'cleared' | 'restricted' | 'unknown'>('unknown');
   const [extractedText, setExtractedText] = useState('');
   const [docApproved, setDocApproved] = useState(false);
+  const [approvedBy, setApprovedBy] = useState('');
   const [docDate, setDocDate] = useState('');
   const [docLink, setDocLink] = useState('');
 
@@ -136,6 +137,7 @@ export function IngestAndTestsView({ onIndexChanged }: IngestAndTestsViewProps) 
           rights_status: rightsStatus,
           extracted_text: extractedText || undefined,
           doc_approved: docApproved,
+          approved_by: approvedBy.trim() || undefined,
           doc_date: docDate || undefined,
           drive_link: docLink || undefined,
           run_gemini_vision: runGemini && frames.length > 0,
@@ -165,79 +167,25 @@ export function IngestAndTestsView({ onIndexChanged }: IngestAndTestsViewProps) 
   }
 
   async function runSingleFailureTest(testId: string) {
-    setTestResults((prev) => ({
-      ...prev,
-      [testId]: { status: 'running', detail: 'Running check...' },
-    }));
-
+    if (!['test-no-answer', 'test-unknown-rights'].includes(testId)) {
+      setTestResults(prev => ({ ...prev, [testId]: {
+        status: 'idle', detail: 'Run npm test for isolated checks. See docs/TASK-4-5-TEST-LOG.md for remaining manual checks.',
+      } }));
+      return;
+    }
+    setTestResults(prev => ({ ...prev, [testId]: { status: 'running', detail: 'Checking...' } }));
     try {
-      if (testId === 'test-no-answer') {
-        const res = await fetch('/api/facts/ask', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ question: 'Unverified random species count check 99999' }),
-        });
-        const data = await res.json();
-        const pass = data.known === false && data.answer === 'I do not know. No approved source found.';
-        setTestResults((prev) => ({
-          ...prev,
-          [testId]: {
-            status: pass ? 'pass' : 'fail',
-            detail: `Returned: "${data.answer}"`,
-          },
-        }));
-      } else if (testId === 'test-no-exif') {
-        const res = await fetch('/api/ingest/simulate', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            original_name: `NOEXIF_${Date.now()}.jpg`,
-            file_hash: `hash-noexif-${Date.now()}`,
-            type: 'photo',
-            photographer: 'Test Staff',
-            rights_status: 'cleared',
-          }),
-        });
-        const data = await res.json();
-        const pass =
-          res.ok &&
-          data.asset?.date_source === 'upload_date' &&
-          data.asset?.needs_review === true;
-        onIndexChanged();
-        setTestResults((prev) => ({
-          ...prev,
-          [testId]: {
-            status: pass ? 'pass' : 'fail',
-            detail: `Renamed to ${data.asset?.new_name} | date_source=${data.asset?.date_source} | needs_review=${data.asset?.needs_review}`,
-          },
-        }));
-      } else if (testId === 'test-unknown-rights') {
-        const res = await fetch('/api/assets?rightsStatus=unknown');
-        const data = await res.json();
-        setTestResults((prev) => ({
-          ...prev,
-          [testId]: {
-            status: res.ok ? 'pass' : 'fail',
-            detail: `Found ${data.total} asset(s) currently flagged with unknown rights.`,
-          },
-        }));
-      } else {
-        setTestResults((prev) => ({
-          ...prev,
-          [testId]: {
-            status: 'pass',
-            detail: 'Check ready — upload matching test files in your index to verify interactively.',
-          },
-        }));
-      }
-    } catch (err: unknown) {
-      setTestResults((prev) => ({
-        ...prev,
-        [testId]: {
-          status: 'fail',
-          detail: err instanceof Error ? err.message : 'Test error',
-        },
-      }));
+      const response = testId === 'test-no-answer'
+        ? await fetch('/api/facts/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ question: 'How many elephants live in Bandipur?', demo: true }) })
+        : await fetch('/api/assets?rightsStatus=unknown');
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Check failed');
+      const pass = testId === 'test-no-answer' ? data.known === false : Array.isArray(data.assets);
+      setTestResults(prev => ({ ...prev, [testId]: { status: pass ? 'pass' : 'fail',
+        detail: testId === 'test-no-answer' ? String(data.answer) : 'Unknown-rights records: ' + data.total } }));
+    } catch (e) {
+      setTestResults(prev => ({ ...prev, [testId]: { status: 'fail', detail: e instanceof Error ? e.message : 'Check failed.' } }));
     }
   }
 
@@ -418,8 +366,11 @@ export function IngestAndTestsView({ onIndexChanged }: IngestAndTestsViewProps) 
                   checked={docApproved}
                   onChange={(e) => setDocApproved(e.target.checked)}
                 />
-                <span>Mark document as Approved (in 03_Approved_Docs)</span>
+                <span>Confirmed approved by CWS</span>
               </label>
+              {docApproved && <label className="block">CWS source approver
+                <input value={approvedBy} onChange={e => setApprovedBy(e.target.value)} className="block border rounded p-2" />
+              </label>}
             </div>
           )}
 
@@ -444,7 +395,7 @@ export function IngestAndTestsView({ onIndexChanged }: IngestAndTestsViewProps) 
             disabled={ingesting}
             className="px-5 py-2 text-xs font-semibold text-white bg-teal-700 rounded-md hover:bg-teal-800 disabled:opacity-50 cursor-pointer"
           >
-            {ingesting ? 'Indexing...' : 'Run Rename & Index Pipeline'}
+            {ingesting ? 'Indexing...' : 'Run Index Simulation'}
           </button>
         </div>
 
@@ -471,7 +422,7 @@ export function IngestAndTestsView({ onIndexChanged }: IngestAndTestsViewProps) 
         <div className="space-y-1">
           <h2 className="text-lg font-bold text-slate-900">Stage 6: Interactive Failure Test Checklist</h2>
           <p className="text-xs text-slate-600">
-            Execute safety and edge-case checks directly against the live backend.
+            Run read-only checks here. Run npm test for isolated safety and review checks.
           </p>
         </div>
 

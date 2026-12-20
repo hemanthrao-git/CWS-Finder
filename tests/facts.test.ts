@@ -21,3 +21,14 @@ test('unapproved, undated, invalid links and conflicting evidence are rejected',
     text: 'The Bandipur survey recorded 14 camera stations.' }]).known, false);
   assert.equal(validDocumentDate('2024-02-29'), true);
 });
+
+test('uncertain and non-numeric statements cannot answer a count question', () => {
+  const question = 'How many camera stations in Bandipur survey?';
+  for (const text of [
+    'The Bandipur survey did not record 12 camera stations.',
+    'The Bandipur survey camera stations remain unknown.',
+    'The Bandipur survey recorded camera stations.',
+  ]) assert.equal(searchFacts(question, [{ ...source, text }]).known, false);
+  assert.equal(searchFacts(question, [source, { ...source, id: '2',
+    text: 'The Bandipur survey did not record 12 camera stations.' }]).known, false);
+});

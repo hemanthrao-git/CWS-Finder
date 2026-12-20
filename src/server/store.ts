@@ -1,12 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { GoogleGenAI } from '@google/genai';
-import type { Asset, FactReport, SpeciesTag } from '../types.ts';
+import type { Asset, FactReport, FactReview, SpeciesTag } from '../types.ts';
 const DATA_DIR = path.resolve(process.env.CWS_DATA_DIR || 'data');
 const DB_FILE = path.join(DATA_DIR, 'cws_index.json');
 export interface LocalStore {
   assets: Asset[];
   reports: FactReport[];
+  fact_reviews?: FactReview[];
 }
 
 export function getSupabaseConfig(): { url: string; key: string } | null {

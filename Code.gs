@@ -110,7 +110,7 @@ function processSingleFile_(file, isApprovedDoc) {
     }
   }
 
-  // Prepare the name. Rename only after the database write succeeds.
+  // Prepare an index display name without modifying the Drive file.
   const shortId = Utilities.getUuid().replace(/-/g, '').substring(0, 5).toUpperCase();
   const ext = originalName.includes('.') ? '.' + originalName.split('.').pop().toLowerCase() : '';
   const stamp = Utilities.formatDate(new Date(dateTaken), 'UTC', 'yyyy-MM-dd_HHmmss');
@@ -142,6 +142,11 @@ function processSingleFile_(file, isApprovedDoc) {
   if (dateSource === 'upload_date' && assetType !== 'document') reviewReasons.push('No EXIF date found — used upload date');
   if (lowConf) reviewReasons.push('One or more AI tags below 0.75 confidence');
   if (assetType === 'document' && !extractedText) reviewReasons.push('Document text extraction required');
+  const confirmedApproval = isApprovedDoc && assetType === 'document' &&
+    Boolean(String(formRow.approvedBy || '').trim()) && Boolean(formRow.documentDate);
+  if (isApprovedDoc && assetType === 'document' && !confirmedApproval) {
+    reviewReasons.push('Confirm document approval and date with CWS contact');
+  }
   const needsReview = reviewReasons.length > 0;
 
   const thumbnailUrl = assetType !== 'document'
@@ -169,7 +174,7 @@ function processSingleFile_(file, isApprovedDoc) {
     rights_status: rightsStatus,
     description: aiTags.description,
     extracted_text: extractedText,
-    doc_approved: isApprovedDoc && assetType === 'document',
+    doc_approved: confirmedApproval,
     approved_by: isApprovedDoc ? (formRow.approvedBy || '') : '',
     approved_date: null,
     ...(formRow.documentDate ? { doc_date: formRow.documentDate } : {}),
@@ -178,22 +183,9 @@ function processSingleFile_(file, isApprovedDoc) {
     file_hash: meta.md5Checksum || file.getId()
   });
 
-  if (!saved) throw new Error('Supabase write failed; file was not renamed.');
-  try {
-    if (newName !== originalName) file.setName(newName);
-  } catch (err) {
-    // Keep the database name consistent if Drive denies renaming.
-    try {
-      const config = supabaseConfig_(props);
-      const response = UrlFetchApp.fetch(config.url + '/rest/v1/assets?drive_file_id=eq.' + encodeURIComponent(file.getId()), {
-        method: 'patch', contentType: 'application/json', headers: supabaseHeaders_(config.key),
-        payload: JSON.stringify({ new_name: originalName }), muteHttpExceptions: true
-      });
-      if (response.getResponseCode() >= 300) Logger.log('Could not reconcile indexed name for file ID ' + file.getId());
-    } catch (_) { Logger.log('Could not reconcile indexed name for file ID ' + file.getId()); }
-    throw new Error('Indexed but Drive rename failed: ' + err.message);
-  }
-  Logger.log('Indexed file ID ' + file.getId() + ': ' + newName);
+  if (!saved) throw new Error('Supabase write failed; original file was unchanged.');
+  // Keep the original Drive name, location and permissions unchanged.
+  Logger.log('Indexed file ID ' + file.getId() + ': ' + originalName);
 }
 
 function detectAssetType_(mime) {

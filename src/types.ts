@@ -76,6 +76,21 @@ export interface FactAnswerResponse {
   citations: FactCitation[];
   conflict?: FactConflict;
   searched_approved_count: number;
+  review?: FactReview;
+  fingerprint?: string;
+  external_ready?: boolean;
+}
+
+export interface FactReview {
+  fingerprint: string;
+  question: string;
+  answer: string;
+  citation: FactCitation;
+  decision: 'approved' | 'rejected';
+  reviewer_id: string;
+  reviewed_at: string;
+  valid_until: string;
+  demo: boolean;
 }
 
 export interface FactReport {

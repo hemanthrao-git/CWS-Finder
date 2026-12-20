@@ -41,6 +41,11 @@ export function registerIngestion(app: Express) {
     try {
       const { store, mode } = await loadStore();
       const body = req.body || {};
+      if (body.type === 'document' && body.doc_approved === true &&
+        (!String(body.approved_by || '').trim() || !validDocumentDate(body.doc_date) ||
+          !/^https:\/\//i.test(String(body.drive_link || '')))) {
+        return res.status(400).json({ error: 'Approved documents require a confirmed approver, date and original HTTPS link.' });
+      }
       if (body.exif_date && Number.isNaN(new Date(String(body.exif_date)).getTime())) {
         return res.status(400).json({ error: 'Invalid EXIF date.' });
       }

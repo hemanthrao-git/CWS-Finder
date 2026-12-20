@@ -72,7 +72,7 @@ function Workspace({ role, signOut }: { role: Role; signOut: () => void }) {
           />
         )}
         {activeTab === 'facts' && (
-          <FactAnswersView onReportSubmitted={handleIndexChanged} />
+          <FactAnswersView isAdmin={role === 'admin'} onReportSubmitted={handleIndexChanged} />
         )}
         {role === 'admin' && activeTab === 'review' && (
           <ReviewQueueView onUpdated={handleIndexChanged} />

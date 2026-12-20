@@ -32,6 +32,7 @@ export function searchFacts(question: string, sources: FactSource[], demo = fals
   const terms = [...new Set(words(question))];
   if (!terms.length) return unknown;
   const hits: { source: FactSource; sentence: string }[] = [];
+  let uncertainEvidence = false;
   for (const source of approved) {
     let validLink = false;
     try { validLink = new URL(source.link || '').protocol === 'https:'; } catch { /* missing link */ }
@@ -39,10 +40,16 @@ export function searchFacts(question: string, sources: FactSource[], demo = fals
     if (!source.name || !validDocumentDate(source.date) || !validLink || !source.text) continue;
     for (const sentence of source.text.split(/(?<=[.!?])\s+|\n+/).filter(Boolean)) {
       const tokens = new Set(words(sentence));
-      if (terms.every(t => tokens.has(t))) hits.push({ source, sentence: sentence.trim() });
+      if (!terms.every(t => tokens.has(t))) continue;
+      if (/\b(no|not|never|unknown|unconfirmed|uncertain)\b/i.test(sentence) ||
+          (/\bhow many\b/i.test(question) && !/\d/.test(sentence))) {
+        uncertainEvidence = true;
+        continue;
+      }
+      hits.push({ source, sentence: sentence.trim() });
     }
   }
-  if (!hits.length) return unknown;
+  if (!hits.length || uncertainEvidence) return unknown;
   // Return source text verbatim. Avoid choosing between potentially conflicting statements.
   const unique = [...new Map(hits.map(h => [h.sentence, h])).values()];
   if (unique.length !== 1) return unknown;
