@@ -25,6 +25,8 @@
 }
 
 .site-header { background: white; border-bottom: 1px solid #d9dfd9; }
+.header-account { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.account-role { color: #52635d; font-size: 12px; font-weight: 600; }
 .site-header-inner {
   max-width: 1480px; margin: auto; padding: 12px 32px;
   display: flex; align-items: center; justify-content: space-between; gap: 24px;

@@ -44,7 +44,7 @@ export function AuthGate({ children }: { children: (role: Role, signOut: () => v
     setBusy(true); setError('');
     try {
       const response = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: data.get('email'), password: data.get('password') }) });
+        body: JSON.stringify({ email: data.get('email'), password: data.get('password'), role: data.get('role') }) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Sign in failed.');
       sessionStorage.setItem(tokenKey, result.access_token);
@@ -58,6 +58,12 @@ export function AuthGate({ children }: { children: (role: Role, signOut: () => v
     <form onSubmit={submit} className="w-full max-w-sm bg-white rounded-lg border border-slate-200 p-6 space-y-4">
       <img src="/cws-logo.png" alt="CWS" className="w-14 h-14" />
       <h1 className="text-2xl font-bold text-teal-800">Sign in to CWS Finder</h1>
+      <label className="block">Sign in as
+        <select name="role" defaultValue="reader" required className="block w-full border rounded p-2 bg-white">
+          <option value="reader">User</option>
+          <option value="admin">Admin</option>
+        </select>
+      </label>
       <label className="block">Email<input name="email" type="email" autoComplete="username" required className="block w-full border rounded p-2" /></label>
       <label className="block">Password<input name="password" type="password" autoComplete="current-password" required className="block w-full border rounded p-2" /></label>
       {error && <p role="alert" className="text-red-700">{error}</p>}

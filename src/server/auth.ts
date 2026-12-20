@@ -45,7 +45,10 @@ export const login: RequestHandler = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const config = getSupabaseConfig();
   if (!config || !authKey()) { res.status(503).json({ error: 'Supabase authentication is not configured.' }); return; }
-  const { email, password } = req.body || {};
+  const { email, password, role: requestedRole } = req.body || {};
+  if (requestedRole !== undefined && requestedRole !== 'reader' && requestedRole !== 'admin') {
+    res.status(400).json({ error: 'Choose a valid sign-in role.' }); return;
+  }
   if (typeof email !== 'string' || typeof password !== 'string' || email.length > 320 || password.length > 1024) {
     res.status(400).json({ error: 'Email and password required.' }); return;
   }
@@ -58,6 +61,9 @@ export const login: RequestHandler = async (req, res) => {
     const session = await response.json() as { access_token: string; user: { id: string } };
     const role = roleFor(session.user.id);
     if (!role) { res.status(403).json({ error: 'Your account has no CWS Finder access.' }); return; }
+    if (requestedRole && requestedRole !== role) {
+      res.status(403).json({ error: 'Your account is assigned to a different role. Select the role assigned to your account.' }); return;
+    }
     res.json({ access_token: session.access_token, role });
   } catch { res.status(503).json({ error: 'Authentication service unavailable.' }); }
 };

@@ -48,11 +48,14 @@ export function TopBar({
               className={activeTab === item.id ? 'active' : ''}>{item.label}</button>
           ))}
         </nav>
-        <div className="flex items-center gap-3">
-        <button type="button" onClick={onRefresh} className="refresh-button">
-          <RefreshCw size={15} /> Refresh Index
-        </button>
-        <button type="button" onClick={signOut} className="text-sm font-semibold text-teal-800">Sign out</button>
+        <div className="header-account">
+          <div className="flex items-center gap-3">
+            <button type="button" onClick={onRefresh} className="refresh-button">
+              <RefreshCw size={15} /> Refresh Index
+            </button>
+            <button type="button" onClick={signOut} className="text-sm font-semibold text-teal-800">Sign out</button>
+          </div>
+          <span className="account-role">{role === 'admin' ? 'CWS Administrator' : 'CWS User'}</span>
         </div>
       </header>
       <div className="source-bar"><div>

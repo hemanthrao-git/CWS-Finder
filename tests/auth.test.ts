@@ -28,6 +28,9 @@ test('verified Supabase identity and allowlist determine access', async () => {
     const login = await fetch(base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'test@example.org', password: 'test' }) });
     assert.equal(login.status, 200);
     assert.equal((await login.json()).role, 'admin');
+    const mismatch = await fetch(base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'test@example.org', password: 'test', role: 'reader' }) });
+    assert.equal(mismatch.status, 403);
     for (const [token, status] of [['reader', 200], ['outsider', 403], ['invalid', 401]] as const) {
       const response = await fetch(base + '/api/session', { headers: { Authorization: 'Bearer ' + token } });
       assert.equal(response.status, status);
