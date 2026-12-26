@@ -1,6 +1,6 @@
 import type { Express } from 'express';
 import type { Asset, FactReport, SpeciesTag } from '../types.ts';
-import { getSupabaseConfig, normalizeSupabaseAsset, ensureLocalStore, saveLocalStore, supabaseFetch, loadStore, getGeminiClient } from './store.ts';
+import { getSupabaseConfig, normalizeSupabaseAsset, ensureLocalStore, saveLocalStore, supabaseFetch, loadStore } from './store.ts';
 export function registerAdmin(app: Express) {
   // Delete single indexed record (does not delete file in Drive)
   app.delete('/api/assets/:id', async (req, res) => {

@@ -1,9 +1,17 @@
 import type { Express } from 'express';
 import type { Asset } from '../types.ts';
 import { getSupabaseConfig, supabaseFetch, normalizeSupabaseAsset, ensureLocalStore } from './store.ts';
+function animalName(name: string): string {
+  return name.trim().toLowerCase().replace(/s$/, '');
+}
 export function assetMatchesSearch(asset: Asset, query: string, mode: 'AND' | 'OR'): boolean {
   const trimmed = query.trim().toLowerCase();
   if (!trimmed) return true;
+  if (trimmed.includes(',')) {
+    const names = trimmed.split(',').map(animalName).filter(Boolean);
+    return asset.type === 'photo' && asset.species_tags.some(t => names.includes(animalName(t.tag)));
+  }
+  if (asset.species_tags.some(t => animalName(t.tag) === animalName(trimmed))) return true;
   const terms = trimmed.split(/\s+/).filter(Boolean);
   const haystack = [
     asset.original_name,
@@ -38,6 +46,9 @@ export function registerSearch(app: Express) {
       if (reader && str('rightsStatus') && str('rightsStatus') !== 'cleared') {
         return res.json({ storage_mode: getSupabaseConfig() ? 'supabase' : 'local', total: 0, assets: [] });
       }
+      if (str('q').includes(',') && str('type') && str('type') !== 'photo') {
+        return res.json({ storage_mode: getSupabaseConfig() ? 'supabase' : 'local', total: 0, assets: [] });
+      }
       if ([from, to].some(d => d && !/^\d{4}-\d{2}-\d{2}$/.test(d))) {
         return res.status(400).json({ error: 'Invalid date format.' });
       }
@@ -45,7 +56,7 @@ export function registerSearch(app: Express) {
         const response = await supabaseFetch('rpc/cws_search_assets', { method: 'POST', body: JSON.stringify({
           p_q: str('q'), p_mode: str('mode') === 'OR' ? 'OR' : 'AND',
           p_programme: str('programme'), p_species: str('species'), p_place: str('place'),
-          p_photographer: str('photographer'), p_event: str('event'), p_type: str('type'),
+          p_photographer: str('photographer'), p_event: str('event'), p_type: str('q').includes(',') ? (str('type') || 'photo') : str('type'),
           p_rights: reader ? 'cleared' : str('rightsStatus'), p_from: from || null, p_to: to || null,
           p_review: str('needsReview') === 'true', p_limit: limit, p_offset: offset,
         }) });

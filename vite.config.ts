@@ -4,4 +4,9 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+    server: {
+    allowedHosts: [
+      'vaguely-dicing-jockey.ngrok-free.dev'
+    ]
+  }
 });

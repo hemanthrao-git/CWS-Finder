@@ -4,6 +4,7 @@ import { STAGE_1_SUPABASE_SQL, STAGE_2_APPS_SCRIPT_CODE, STAGE_2_BACKFILL_CODE }
 import searchMigration from '../../migrations/001_search.sql?raw';
 import reviewMigration from '../../migrations/002_fact_reviews.sql?raw';
 import readerMigration from '../../migrations/003_reader_metadata.sql?raw';
+import animalMigration from '../../migrations/004_animal_search.sql?raw';
 import deploymentGuide from '../../DEPLOYMENT.md?raw';
 
 function ScriptCard({ title, description, code }: { title: string; description: string; code: string }) {
@@ -42,11 +43,9 @@ export function SetupScriptsView() {
       <h2 className="text-lg font-bold text-teal-800">Setup checklist</h2>
       <ol className="list-decimal pl-5 space-y-2 text-sm">
         <li>For a new Supabase project, review and run the base schema. For an existing project, back up and review changes first.</li>
-        <li>Run migrations 001, 002 and 003 in order in the Supabase SQL Editor.</li>
+        <li>Run migrations 001, 002, 003 and 004 in order in the Supabase SQL Editor.</li>
         <li>Create users in Supabase Authentication and add their UUIDs to the server's admin or reader allowlist.</li>
         <li>Configure the Drive API and script properties in Google Apps Script. Run the setup check and configure the indexing trigger.</li>
-        <li>For existing approved PDFs, confirm CWS permits temporary Google Docs conversion. Set <code>ENABLE_PDF_CONVERSION</code> to <code>true</code> in Script Properties, then run <code>backfillApprovedPdfText</code> and check Executions.</li>
-        <li>In Fact Answers, load the document source inventory. Verify extracted text, the actual document date, CWS approver, original link and usage rights.</li>
         <li>Set server environment variables privately, then verify sign-in and search.</li>
       </ol>
       <p className="text-xs text-slate-600">Keep secret keys in server environment settings or Apps Script properties. Never paste them into shared code.</p>
@@ -55,13 +54,14 @@ export function SetupScriptsView() {
       <h2 className="text-lg font-bold text-teal-800">Database</h2>
       <ScriptCard title="Base schema — supabase_schema.sql" description="Tables, search trigger and indexes for a new project." code={STAGE_1_SUPABASE_SQL} />
       <ScriptCard title="Search migration — 001_search.sql" description="PostgreSQL search, pagination and index metadata functions." code={searchMigration} />
+      <ScriptCard title="Animal search — 004_animal_search.sql" description="Enables comma-separated animal names." code={animalMigration} />
       <ScriptCard title="Fact reviews — 002_fact_reviews.sql" description="Stores human review decisions and expiry dates." code={reviewMigration} />
       <ScriptCard title="Reader metadata — 003_reader_metadata.sql" description="Limits reader facets to rights-cleared records." code={readerMigration} />
     </section>
     <section className="space-y-3">
       <h2 className="text-lg font-bold text-teal-800">Google Apps Script</h2>
       <ScriptCard title="Code.gs — Drive indexer" description="Upload watcher and metadata indexing." code={STAGE_2_APPS_SCRIPT_CODE} />
-      <ScriptCard title="Backfill.gs — Existing files" description="Resumable indexing and backfillApprovedPdfText for existing approved PDFs." code={STAGE_2_BACKFILL_CODE} />
+      <ScriptCard title="Backfill.gs — Existing files" description="Resumable indexing for existing Drive files." code={STAGE_2_BACKFILL_CODE} />
     </section>
     <section className="space-y-3">
       <h2 className="text-lg font-bold text-teal-800">Deployment</h2>

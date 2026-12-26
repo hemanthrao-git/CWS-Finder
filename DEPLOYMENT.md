@@ -4,7 +4,7 @@
 
 1. For a new project, run `supabase_schema.sql` in the Supabase SQL Editor. For an existing project, review the schema and back up first.
 2. Run `migrations/001_search.sql` in the SQL Editor. This creates the search and metadata functions without deleting records.
-   Run `migrations/002_fact_reviews.sql` and `migrations/003_reader_metadata.sql` next, in order.
+   Run `migrations/002_fact_reviews.sql`, `migrations/003_reader_metadata.sql` and `migrations/004_animal_search.sql` next, in order. The last migration enables comma-separated animal searches.
 3. In **Authentication → Users**, create an account for each authorized person. Set a password and confirm the email as appropriate. Copy each user's UUID.
 4. Assign UUIDs to the admin and reader lists in the server environment below. Accounts absent from both lists have no access. Admin takes precedence if listed twice.
 

@@ -11,6 +11,8 @@ A wildlife media and research-document search prototype for the Centre for Wildl
 - Record a human review before marking a fact ready for external use. Reviews expire.
 - Index new Drive material with a Google Apps Script trigger while preserving original files.
 
+Search multiple animals with commas, such as `tigers, gaurs`. Apply migration 004 as described in DEPLOYMENT.md.
+
 ## Run locally
 
 Use Node.js 22.12 or newer.
@@ -21,15 +23,48 @@ Use Node.js 22.12 or newer.
 4. Run `npm run dev` and open http://localhost:3000.
 5. Sign in with an allowlisted account.
 
+## Architecture
+
+- `src/` contains the React interface and shared search logic. The search workspace, fact review, ingestion and setup screens are in `src/components/`.
+- `server.ts` starts Express and mounts Vite middleware in development. Production serves the built `dist/` directory.
+- `src/server/` contains the API routes, storage adapters and document search logic.
+- `migrations/` and `supabase_schema.sql` contain database setup. `Code.gs` and `Backfill.gs` run in Google Apps Script.
+- `tests/` contains isolated Node test fixtures. `data/` is local runtime storage and is excluded from Git.
+
+## Commands
+
+| Command | Purpose |
+|---|---|
+| `npm ci` | Install locked dependencies |
+| `npm run dev` | Start the development launcher and open the browser |
+| `npm test` | Run the test suite |
+| `npm run lint` | Run TypeScript checking without emitting files |
+| `npm run build` | Build the client into `dist/` |
+| `npm start` | Start the server using `tsx` |
+
+For production, set `NODE_ENV=production` and run `npm run build` before `npm start`. The server defaults to port 3000. The development launcher also accepts h, r, u, o, c and q followed by Enter for help, restart, URL, browser, clear and quit.
+
+## Environment variables
+
+Copy `.env.example` to `.env.local` for local use. Keep real values private.
+
+| Variable | Purpose |
+|---|---|
+| `SUPABASE_URL` | Supabase project URL |
+| `SUPABASE_KEY` | Server key for database access |
+| `SUPABASE_PUBLISHABLE_KEY` | Supabase publishable or anon key |
+| `CWS_ADMIN_USER_IDS` | Comma-separated admin user UUIDs |
+| `CWS_READER_USER_IDS` | Comma-separated reader user UUIDs |
+| `GEMINI_API_KEY` | Optional AI ingestion key |
+| `PORT` | HTTP port, defaults to 3000 |
+| `NODE_ENV` | Set to `production` when serving the production build |
+| `CWS_DATA_DIR` | Optional local storage directory, defaults to `data` |
+
+The server also accepts `VITE_SUPABASE_PUBLISHABLE_KEY` as a fallback for the publishable key. `CWS_DEV_LAUNCHER` is set internally by the development launcher.
+
 ## Checks
 
-```sh
-npm test
-npm run lint
-npm run build
-```
-
-Tests use isolated fixtures. See the [Task 4 and 5 evidence log](docs/TASK-4-5-TEST-LOG.md) for results, remaining limits and the demonstration procedure.
+Run `npm test`, `npm run lint` and `npm run build`. Tests use isolated fixtures. See the [Task 4 and 5 evidence log](docs/TASK-4-5-TEST-LOG.md) for the demonstration procedure and remaining limits.
 
 ## Drive indexing
 

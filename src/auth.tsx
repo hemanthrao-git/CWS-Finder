@@ -25,6 +25,7 @@ export function AuthGate({ children }: { children: (role: Role, signOut: () => v
   const [checking, setChecking] = useState(Boolean(sessionStorage.getItem(tokenKey)));
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   function signOut() { sessionStorage.removeItem(tokenKey); setRole(null); }
   useEffect(() => {
     const clear = () => { setRole(null); setChecking(false); };
@@ -65,7 +66,8 @@ export function AuthGate({ children }: { children: (role: Role, signOut: () => v
         </select>
       </label>
       <label className="block">Email<input name="email" type="email" autoComplete="username" required className="block w-full border rounded p-2" /></label>
-      <label className="block">Password<input name="password" type="password" autoComplete="current-password" required className="block w-full border rounded p-2" /></label>
+      <label className="block">Password<input name="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" required className="block w-full border rounded p-2" /></label>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={showPassword} onChange={e => setShowPassword(e.target.checked)} /> Show password</label>
       {error && <p role="alert" className="text-red-700">{error}</p>}
       <button disabled={busy} className="bg-teal-800 text-white rounded px-4 py-2">{busy ? 'Signing in…' : 'Sign in'}</button>
       <p className="text-xs text-slate-600">Contact your CWS administrator for an account.</p>
